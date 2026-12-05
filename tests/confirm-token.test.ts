@@ -1,5 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createTestHarness, parseToolResult, type TestHarness } from '@chrischall/mcp-utils/test';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  CONFIRM_ENV_KEYS,
+  confirmPreview,
+  createTestHarness,
+  ELICIT_ACCEPT,
+  ELICIT_DECLINE,
+  parseToolResult,
+  restoreEnvAfterEach,
+} from '@chrischall/mcp-utils/test';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { registerPlanTools } from '../src/tools/plans.js';
 import { registerDefaultPlanTools } from '../src/tools/defaults.js';
@@ -21,17 +29,9 @@ const register = (client: Client) => (s: McpServer) => {
 // prompted, so the default MCP_CONFIRM_MODE (ask-user) runs the token flow.
 const noPrompt = (client: Client) => createTestHarness(register(client));
 
-const CONFIRM_ENV = ['MCP_CONFIRM_MODE', 'MCP_CONFIRM_TTL_SECONDS', 'MCP_CONFIRM_SECRET'] as const;
-let savedEnv: Partial<Record<(typeof CONFIRM_ENV)[number], string | undefined>>;
+restoreEnvAfterEach(CONFIRM_ENV_KEYS);
 beforeEach(() => {
-  savedEnv = Object.fromEntries(CONFIRM_ENV.map((k) => [k, process.env[k]]));
-  for (const k of CONFIRM_ENV) delete process.env[k];
-});
-afterEach(() => {
-  for (const k of CONFIRM_ENV) {
-    if (savedEnv[k] === undefined) delete process.env[k];
-    else process.env[k] = savedEnv[k];
-  }
+  for (const k of CONFIRM_ENV_KEYS) delete process.env[k];
 });
 
 interface GatedCase {
@@ -68,18 +68,12 @@ const CASES: GatedCase[] = [
   },
 ];
 
-async function phaseOne(h: TestHarness, tool: string, args: Body): Promise<Body> {
-  const result = await h.callTool(tool, args);
-  expect(result.isError).toBeFalsy();
-  return parseToolResult<Body>(result);
-}
-
 describe.each(CASES)('$tool $args two-step confirmation', ({ tool, args, write, dto }) => {
   it('phase 1 previews and writes nothing; phase 2 with the token writes exactly once', async () => {
     const client = makeClient();
     const h = await noPrompt(client);
 
-    const first = await phaseOne(h, tool, args);
+    const first = await confirmPreview(h, tool, args);
     expect(first['status']).toBe('confirmation-required');
     expect(first['dispatched']).toBe(false);
     expect(typeof first['confirmToken']).toBe('string');
@@ -111,7 +105,7 @@ describe.each(CASES)('$tool $args account binding', ({ tool, args, write }) => {
     const hMine = await noPrompt(mine);
     const hTheirs = await noPrompt(theirs);
 
-    const first = await phaseOne(hMine, tool, args);
+    const first = await confirmPreview(hMine, tool, args);
     const replayed = await hTheirs.callTool(tool, { ...args, confirmToken: first['confirmToken'] });
     expect(replayed.isError).toBe(true);
     expect(write(theirs)).not.toHaveBeenCalled();
@@ -140,7 +134,7 @@ describe('confirm token guarantees', () => {
   it('previews the exact UpdatePlans payload in phase 1', async () => {
     const client = makeClient();
     const h = await noPrompt(client);
-    const first = await phaseOne(h, 'pup_set_plan', CASES[0]!.args);
+    const first = await confirmPreview(h, 'pup_set_plan', CASES[0]!.args);
     expect((first['preview'] as Body)['willSend']).toEqual({
       Plans: [
         {
@@ -160,7 +154,7 @@ describe('confirm token guarantees', () => {
     const client = makeClient();
     const h = await noPrompt(client);
     const args = { student_id: STUDENT_ID };
-    const first = await phaseOne(h, 'pup_mark_defaults_reviewed', args);
+    const first = await confirmPreview(h, 'pup_mark_defaults_reviewed', args);
     const withToken = { ...args, confirmToken: first['confirmToken'] };
     await h.callTool('pup_mark_defaults_reviewed', withToken);
     expect(client.setDefaultsReviewed).toHaveBeenCalledTimes(1);
@@ -175,7 +169,7 @@ describe('confirm token guarantees', () => {
   it('refuses a token when an argument changed between the phases (DRAFT_CHANGED)', async () => {
     const client = makeClient();
     const h = await noPrompt(client);
-    const first = await phaseOne(h, 'pup_set_plan', {
+    const first = await confirmPreview(h, 'pup_set_plan', {
       student_id: STUDENT_ID,
       dates: [MONDAY],
       transportation_id: BUS.TransportationId,
@@ -208,7 +202,7 @@ describe('confirm token guarantees', () => {
     });
     const h = await noPrompt(client);
     const args = { student_id: STUDENT_ID, days: ['Tuesday'], transportation_id: BUS.TransportationId };
-    const first = await phaseOne(h, 'pup_set_default_plans', args);
+    const first = await confirmPreview(h, 'pup_set_default_plans', args);
     const second = await h.callTool('pup_set_default_plans', { ...args, confirmToken: first['confirmToken'] });
     expect(second.isError).toBe(true);
     expect(parseToolResult<Body>(second)['error']).toBe('DRAFT_CHANGED');
@@ -218,9 +212,7 @@ describe('confirm token guarantees', () => {
 
   it('writes on a client that accepts the elicitation prompt', async () => {
     const client = makeClient();
-    const h = await createTestHarness(register(client), {
-      elicitation: async () => ({ action: 'accept', content: { confirmed: true } }),
-    });
+    const h = await createTestHarness(register(client), ELICIT_ACCEPT);
     const result = await h.callTool('pup_mark_defaults_reviewed', { student_id: STUDENT_ID });
     expect(result.isError).toBeFalsy();
     expect(client.setDefaultsReviewed).toHaveBeenCalledTimes(1);
@@ -229,9 +221,7 @@ describe('confirm token guarantees', () => {
 
   it('does not write on a client that declines the elicitation prompt', async () => {
     const client = makeClient();
-    const h = await createTestHarness(register(client), {
-      elicitation: async () => ({ action: 'decline' }),
-    });
+    const h = await createTestHarness(register(client), ELICIT_DECLINE);
     await h.callTool('pup_mark_defaults_reviewed', { student_id: STUDENT_ID });
     expect(client.setDefaultsReviewed).not.toHaveBeenCalled();
     await h.close();
