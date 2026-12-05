@@ -4,6 +4,7 @@ import {
   CookieJar,
   EdgeBlockedError,
   detectEdgeBlock,
+  assertNotEdgeBlocked,
   withAmbientCancellation,
 } from '@chrischall/mcp-utils';
 import type { AuthenticateResponse, ResponseStatus } from './types.js';
@@ -320,14 +321,10 @@ export class PickUpPatrolAuth {
       // reached PickUp Patrol, so the credentials were not judged — it is
       // reported as a block and never cached as permanent, so the next call
       // signs in afresh (chrischall/mcp-host#1015).
-      const edge = detectEdgeBlock({ body: text, status: res.status, headers: res.headers });
-      if (edge !== null) {
-        throw new EdgeBlockedError(res.status, edge.vendor, {
-          service: SERVICE,
-          method: 'POST',
-          path: `${BASE_PATH}/Authenticate`,
-        });
-      }
+      assertNotEdgeBlocked(
+        { body: text, status: res.status, headers: res.headers },
+        { service: SERVICE, method: 'POST', path: `${BASE_PATH}/Authenticate` },
+      );
     }
 
     if (!res.ok) {

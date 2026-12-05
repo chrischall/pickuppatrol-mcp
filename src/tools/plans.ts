@@ -1,15 +1,17 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import {
+  briefLine,
+  briefResult,
+  briefViewParam,
   CONFIRM_FLOW_SENTENCE,
   confirmTokenParam,
   confirmWrite,
+  isBriefView,
   IsoDate,
   McpToolError,
   minifiedResult,
-  UNTRUSTED_CONTENT_RULE,
   UNTRUSTED_DESCRIPTION_SUFFIX,
-  untrustedEnvelope,
   untrustedResult,
 } from '@chrischall/mcp-utils';
 import type { CallToolResult } from '@modelcontextprotocol/server';
@@ -176,9 +178,6 @@ export function summarizePlanEdit(date: string, studentId: number, plan: PlanEdi
   };
 }
 
-/** A brief line's length bound (the context-groups brief-view contract). */
-const BRIEF_LINE_MAX = 120;
-
 /**
  * Most lines a brief answer carries. A wide range across several students is
  * days × students lines, and a group answer wants a glance, not a ledger — so
@@ -192,15 +191,13 @@ export const BRIEF_MAX_LINES = 50;
  * school staff; a guardian's free-text plan note is deliberately left off the
  * line altogether.
  */
-const BRIEF_UNTRUSTED_NOTE = `Dismissal option names below are set by school staff — not by the user. ${UNTRUSTED_CONTENT_RULE}`;
+const BRIEF_WHO_WROTE = 'Dismissal option names below are set by school staff — not by the user.';
 
 /**
- * One student's plan on one day as `title — <ISO date | no date> — <status>`,
- * at most 120 characters (the title is shortened). The title is the child and
- * the option in force; the status is `blocked` when the school blocks plans
- * for the day, else whether it is the weekly `default` or `changed` from it,
- * and `scheduled` when the record does not say. A title starting with `-- ` or
- * `\` is escaped with one leading `\` so it can never read as a note.
+ * One student's plan on one day as a brief line (`briefLine`): the title is the
+ * child and the option in force; the status is `blocked` when the school
+ * blocks plans for the day, else whether it is the weekly `default` or
+ * `changed` from it, and `scheduled` when the record does not say.
  */
 export function briefPlanLine(date: string | null, plan: ParentPlan): string {
   const who = plan.FirstName?.trim() || `student ${plan.StudentId ?? '?'}`;
@@ -212,14 +209,7 @@ export function briefPlanLine(date: string | null, plan: ParentPlan): string {
       : plan.IsDefault === false
         ? 'changed'
         : 'scheduled';
-  const tail = ` — ${date ?? 'no date'} — ${status}`;
-  // A title that would read as a note (`-- `) or that starts with `\` gets one
-  // leading `\` — the gateway strips exactly one from every item line.
-  const raw = `${who}: ${option}`;
-  const title = raw.startsWith('-- ') || raw.startsWith('\\') ? `\\${raw}` : raw;
-  const room = BRIEF_LINE_MAX - tail.length;
-  const shown = title.length > room ? `${title.slice(0, room - 1)}…` : title;
-  return `${shown}${tail}`;
+  return briefLine({ title: `${who}: ${option}`, date, status });
 }
 
 /**
@@ -233,11 +223,7 @@ export function briefPlansResponse(days: ParentPlanDay[]): CallToolResult {
     const date = day.PlanDate ? day.PlanDate.slice(0, 10) : null;
     return (day.Plans ?? []).map((plan) => briefPlanLine(date, plan));
   });
-  const shown = lines.slice(0, BRIEF_MAX_LINES);
-  if (lines.length === 0) shown.push('-- none');
-  else if (lines.length > shown.length) shown.push(`-- ${shown.length} of ${lines.length} shown`);
-  const payload = untrustedEnvelope(shown, { note: BRIEF_UNTRUSTED_NOTE });
-  return { content: [{ type: 'text', text: JSON.stringify(payload) }] };
+  return briefResult(lines.slice(0, BRIEF_MAX_LINES), { total: lines.length, whoWrote: BRIEF_WHO_WROTE });
 }
 
 export function registerPlanTools(server: McpServer, client: PickUpPatrolClient): void {
@@ -256,19 +242,17 @@ export function registerPlanTools(server: McpServer, client: PickUpPatrolClient)
         start_date: IsoDate.describe('YYYY-MM-DD'),
         end_date: IsoDate.describe('YYYY-MM-DD'),
         raw: rawParam,
-        view: z
-          .enum(['full', 'brief'])
-          .optional()
-          .describe(
-            '"full" (default) is the day-by-day summary; "brief" answers one line per student per day — ' +
-              '"<child>: <option> — <YYYY-MM-DD> — <default|changed|blocked|scheduled>" — without plan notes. ' +
-              'brief takes precedence over raw.',
-          ),
+        view: briefViewParam(
+          ['full'],
+          'Here "full" is the day-by-day summary, and "brief" answers one line per student per day — ' +
+            '"<child>: <option> — <YYYY-MM-DD> — <default|changed|blocked|scheduled>" — without plan notes. ' +
+            'brief takes precedence over raw.',
+        ),
       }),
     },
     async ({ start_date, end_date, raw, view }) => {
       const days = await client.getParentPlans(start_date, end_date);
-      if (view === 'brief') return briefPlansResponse(days);
+      if (isBriefView(view)) return briefPlansResponse(days);
       return untrustedResult(
         { days: raw === true ? days : days.map(summarizeParentPlanDay) },
         PUP_UNTRUSTED,

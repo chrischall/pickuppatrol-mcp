@@ -222,6 +222,15 @@ describe('pup_list_plans view: brief', () => {
     ]);
   });
 
+  // Option names are school-authored: a stray newline or tab must not split
+  // or widen a line the gateway reads one-per-item.
+  it('flattens control characters and whitespace runs in a title', async () => {
+    const out = await brief([
+      { PlanDate: '2026-11-02', Plans: [{ FirstName: 'Al\nex', TransportationName: 'Car \t  pickup', IsDefault: true }] },
+    ]);
+    expect(out.data).toEqual(['Al ex: Car pickup — 2026-11-02 — default']);
+  });
+
   it('keeps an escaped long title within 120 characters', async () => {
     const out = await brief([
       { PlanDate: '2026-11-02', Plans: [{ FirstName: '-- ' + 'A'.repeat(120), TransportationName: 'Bus', IsDefault: true }] },
