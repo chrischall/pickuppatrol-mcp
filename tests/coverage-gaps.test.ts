@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createTestHarness, parseToolResult } from '@chrischall/mcp-utils/test';
+import { createTestHarness, ELICIT_ACCEPT, parseToolResult } from '@chrischall/mcp-utils/test';
 import { PickUpPatrolAuth } from '../src/auth.js';
 import { PickUpPatrolClient } from '../src/client.js';
 import { registerAccountTools } from '../src/tools/account.js';
@@ -10,9 +10,6 @@ import { makeClient, makeClientWithStudentWrite, makeStudent, BUS, SCHOOL_ID, ST
 
 // A client that shows the confirmation prompt and the user accepts it: the
 // gate passes in one call, so these tests exercise the write itself.
-const ACCEPT = {
-  elicitation: async () => ({ action: 'accept' as const, content: { confirmed: true } }),
-};
 
 // The default `fetchImpl` is the real global fetch. Exercising it against a
 // stubbed global proves the wiring without opening a socket.
@@ -33,6 +30,7 @@ describe('default fetch wiring', () => {
     vi.spyOn(auth, 'ensure').mockResolvedValue({
       bearerToken: 'jwt',
       cookieHeader: '',
+      refreshToken: null,
     });
     await expect(new PickUpPatrolClient({ auth }).getChildren()).resolves.toEqual([]);
     expect(globalFetch).toHaveBeenCalledOnce();
@@ -189,7 +187,7 @@ describe('missing-field fallbacks', () => {
 
   it('reports a plan read whose fields are all absent', async () => {
     const client = makeClient({ getPlanEdit: vi.fn().mockResolvedValue({}) });
-    const h = await createTestHarness((s) => registerPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_set_plan', {
         student_id: STUDENT_ID,
@@ -214,7 +212,7 @@ describe('missing-field fallbacks', () => {
       makeStudent(),
       makeStudent({ DefaultPlans: null }),
     );
-    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_set_default_plans', {
         student_id: STUDENT_ID,
@@ -231,7 +229,7 @@ describe('missing-field fallbacks', () => {
       makeStudent(),
       makeStudent({ DefaultPlans: null }),
     );
-    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_set_default_plans', {
         student_id: STUDENT_ID,

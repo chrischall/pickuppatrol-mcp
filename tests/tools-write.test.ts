@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createTestHarness, parseToolResult } from '@chrischall/mcp-utils/test';
+import { createTestHarness, ELICIT_ACCEPT, parseToolResult } from '@chrischall/mcp-utils/test';
 import { registerPlanTools } from '../src/tools/plans.js';
 import { registerDefaultPlanTools } from '../src/tools/defaults.js';
 import { expectedPlanState, normalizeTimeOfDay, proofsMatch } from '../src/tools/plans.js';
@@ -19,9 +19,6 @@ const MONDAY = '2026-08-17';
 
 // A client that shows the confirmation prompt and the user accepts it: the
 // gate passes in one call, so these tests exercise the write itself.
-const ACCEPT = {
-  elicitation: async () => ({ action: 'accept' as const, content: { confirmed: true } }),
-};
 
 describe('pup_set_plan confirmation preview', () => {
   it('sends nothing and previews the exact payload before confirmation', async () => {
@@ -72,7 +69,7 @@ describe('pup_set_plan confirmation preview', () => {
 
   it('rejects an option that is not on the school list, naming the options', async () => {
     const client = makeClient();
-    const h = await createTestHarness((s) => registerPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerPlanTools(s, client), ELICIT_ACCEPT);
     const result = await h.callTool('pup_set_plan', {
       student_id: STUDENT_ID,
       dates: [MONDAY],
@@ -89,7 +86,7 @@ describe('pup_set_plan confirmation preview', () => {
 describe('pup_set_plan write', () => {
   it('writes and then re-reads each date to prove the change landed', async () => {
     const client = makeClient();
-    const h = await createTestHarness((s) => registerPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_set_plan', {
         student_id: STUDENT_ID,
@@ -126,7 +123,7 @@ describe('pup_set_plan write', () => {
         Note: 'the old note',
       }),
     });
-    const h = await createTestHarness((s) => registerPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_set_plan', {
         student_id: STUDENT_ID,
@@ -147,7 +144,7 @@ describe('pup_set_plan write', () => {
         Note: 'the new note',
       }),
     });
-    const h = await createTestHarness((s) => registerPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_set_plan', {
         student_id: STUDENT_ID,
@@ -170,7 +167,7 @@ describe('pup_set_plan write', () => {
         IsLocked: true,
       }),
     });
-    const h = await createTestHarness((s) => registerPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_set_plan', {
         student_id: STUDENT_ID,
@@ -194,7 +191,7 @@ describe('pup_set_plan write', () => {
         Note: null,
       }),
     });
-    const h = await createTestHarness((s) => registerPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_set_plan', {
         student_id: STUDENT_ID,
@@ -215,7 +212,7 @@ describe('pup_set_plan write', () => {
         .fn()
         .mockResolvedValue({ TransportationId: EARLY.TransportationId, EarlyDismissalTime: '13:00:00' }),
     });
-    const h = await createTestHarness((s) => registerPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerPlanTools(s, client), ELICIT_ACCEPT);
     await h.callTool('pup_set_plan', {
       student_id: STUDENT_ID,
       dates: [MONDAY],
@@ -242,7 +239,7 @@ describe('pup_set_plan verification beyond option and note', () => {
         EarlyDismissalTime: '14:30:00',
       }),
     });
-    const h = await createTestHarness((s) => registerPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_set_plan', {
         student_id: STUDENT_ID,
@@ -265,7 +262,7 @@ describe('pup_set_plan verification beyond option and note', () => {
         EarlyDismissalTime: '13:00:00',
       }),
     });
-    const h = await createTestHarness((s) => registerPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_set_plan', {
         student_id: STUDENT_ID,
@@ -295,7 +292,7 @@ describe('pup_set_plan verification beyond option and note', () => {
         CarNumber: '12',
       }),
     });
-    const h = await createTestHarness((s) => registerPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_set_plan', {
         student_id: STUDENT_ID,
@@ -446,7 +443,7 @@ describe('pup_set_default_plans', () => {
         ],
       }),
     );
-    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_set_default_plans', {
         student_id: STUDENT_ID,
@@ -482,7 +479,7 @@ describe('pup_set_default_plans', () => {
       const client = makeClientWithStudentWrite(makeStudent(), landed(readBack), {
         getTransportations: vi.fn().mockResolvedValue([CAR_LINE]),
       });
-      const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ACCEPT);
+      const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ELICIT_ACCEPT);
       const result = parseToolResult<Record<string, unknown>>(
         await h.callTool('pup_set_default_plans', {
           student_id: STUDENT_ID,
@@ -509,7 +506,7 @@ describe('pup_set_default_plans', () => {
         DefaultPlans: [{ DayId: 3, TransportationId: BUS.TransportationId, CarNumber: null }],
       }),
     );
-    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_set_default_plans', {
         student_id: STUDENT_ID,
@@ -537,7 +534,7 @@ describe('pup_set_default_plans', () => {
         ],
       }),
     );
-    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_set_default_plans', {
         student_id: STUDENT_ID,
@@ -565,7 +562,7 @@ describe('pup_set_default_plans', () => {
         ],
       }),
     );
-    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_set_default_plans', {
         student_id: STUDENT_ID,
@@ -588,7 +585,7 @@ describe('pup_set_default_plans', () => {
         ],
       }),
     );
-    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_set_default_plans', {
         student_id: STUDENT_ID,
@@ -606,7 +603,7 @@ describe('pup_set_default_plans', () => {
       makeStudent(),
       makeStudent({ DefaultPlans: [{ DayId: 2 }] }),
     );
-    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_set_default_plans', {
         student_id: STUDENT_ID,
@@ -621,7 +618,7 @@ describe('pup_set_default_plans', () => {
 
   it('reports the weekdays that did not take', async () => {
     const client = makeClient();
-    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_set_default_plans', {
         student_id: STUDENT_ID,
@@ -639,7 +636,7 @@ describe('pup_set_default_plans', () => {
       makeStudent(),
       makeStudent({ DefaultPlans: [] }),
     );
-    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_set_default_plans', {
         student_id: STUDENT_ID,
@@ -666,7 +663,7 @@ describe('pup_set_default_plans', () => {
 
   it('warns when a clear-all left defaults behind', async () => {
     const client = makeClient();
-    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_set_default_plans', {
         student_id: STUDENT_ID,
@@ -750,7 +747,7 @@ describe('pup_mark_defaults_reviewed', () => {
         .fn()
         .mockResolvedValue([{ StudentId: STUDENT_ID, NeedsReview: false }]),
     });
-    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_mark_defaults_reviewed', { student_id: STUDENT_ID }),
     );
@@ -761,7 +758,7 @@ describe('pup_mark_defaults_reviewed', () => {
 
   it('can set the flag back on, and verifies that too', async () => {
     const client = makeClient();
-    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_mark_defaults_reviewed', {
         student_id: STUDENT_ID,
@@ -775,7 +772,7 @@ describe('pup_mark_defaults_reviewed', () => {
 
   it('reports an unverified result when the flag did not move', async () => {
     const client = makeClient();
-    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_mark_defaults_reviewed', { student_id: STUDENT_ID }),
     );
@@ -785,7 +782,7 @@ describe('pup_mark_defaults_reviewed', () => {
 
   it('treats a student missing from the review list as not needing review', async () => {
     const client = makeClient({ getDefaultPlansReviewNeeded: vi.fn().mockResolvedValue([]) });
-    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ACCEPT);
+    const h = await createTestHarness((s) => registerDefaultPlanTools(s, client), ELICIT_ACCEPT);
     const result = parseToolResult<Record<string, unknown>>(
       await h.callTool('pup_mark_defaults_reviewed', { student_id: STUDENT_ID }),
     );

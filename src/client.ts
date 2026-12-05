@@ -4,8 +4,7 @@ import {
   loadDotenvSafely,
   McpToolError,
   buildQueryString,
-  EdgeBlockedError,
-  detectEdgeBlock,
+  assertNotEdgeBlocked,
   withAmbientCancellation,
 } from '@chrischall/mcp-utils';
 import {
@@ -112,14 +111,10 @@ export class PickUpPatrolClient {
     if (!res.ok) {
       // A CDN/WAF refusal page never reached PickUp Patrol: say so, rather than
       // blaming the credentials (chrischall/mcp-host#1015).
-      const edge = detectEdgeBlock({ body: text, status: res.status, headers: res.headers });
-      if (edge !== null) {
-        throw new EdgeBlockedError(res.status, edge.vendor, {
-          service: SERVICE,
-          method,
-          path: `${BASE_PATH}/${dto}`,
-        });
-      }
+      assertNotEdgeBlocked(
+        { body: text, status: res.status, headers: res.headers },
+        { service: SERVICE, method, path: `${BASE_PATH}/${dto}` },
+      );
       // ServiceStack returns its error envelope as JSON, but a gateway or an
       // auth redirect can return HTML — so the parse is best-effort and the
       // status is always part of the message.

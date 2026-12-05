@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { withCallSignal, type McpToolError } from '@chrischall/mcp-utils';
-import { PickUpPatrolAuth } from '../src/auth.js';
+import { PickUpPatrolAuth, type FetchLike } from '../src/auth.js';
 import { PickUpPatrolClient } from '../src/client.js';
 
 /** An auth that is already signed in, so tests exercise the client alone. */
@@ -11,12 +11,13 @@ function stubAuth(overrides: Partial<{ bearerToken: string | null; cookieHeader:
   vi.spyOn(auth, 'ensure').mockResolvedValue({
     bearerToken: 'bearerToken' in overrides ? (overrides.bearerToken ?? null) : 'jwt-abc',
     cookieHeader: 'cookieHeader' in overrides ? (overrides.cookieHeader ?? '') : 'ss-id=abc',
+    refreshToken: null,
   });
   return auth;
 }
 
 function client(fetchImpl: ReturnType<typeof vi.fn>, authOverrides = {}) {
-  return new PickUpPatrolClient({ auth: stubAuth(authOverrides), fetchImpl });
+  return new PickUpPatrolClient({ auth: stubAuth(authOverrides), fetchImpl: fetchImpl as unknown as FetchLike });
 }
 
 describe('account', () => {
