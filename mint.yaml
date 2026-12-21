@@ -15,6 +15,17 @@ env:
     help: >-
       Your PickUp Patrol password. Stored by the host, never logged by this
       server.
+  - name: PICKUPPATROL_SESSION_CACHE
+    required: false
+    help: >-
+      Set to false to keep the sign-in in memory only, so every process start
+      signs in again. Default on: the session is saved under the data dir,
+      bound to the credentials that made it, and never holds the password.
+  - name: PICKUPPATROL_SESSION_FILE
+    required: false
+    help: >-
+      Absolute path for the saved sign-in. Defaults to
+      $MCP_DATA_DIR/.pickuppatrol-mcp/session.json.
 egress:
   allow:
     # Only hosts the SERVER process actually fetches. Hosts that appear
@@ -27,3 +38,10 @@ examples:
     note: Lists day-by-day plans and the school's plan cutoff times.
   - prompt: Which school holidays or closures are coming up this month?
     note: Lists non-school days for the student's school.
+state:
+  dataDir: true
+  reason: >-
+    The sign-in is saved here (PICKUPPATROL_SESSION_CACHE), so a cold start
+    reuses the session instead of posting the password again. PickUp Patrol
+    counts sign-ins against the account, and a lockout clears only through
+    their support desk.

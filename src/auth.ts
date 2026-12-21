@@ -7,6 +7,8 @@ import {
   assertNotEdgeBlocked,
   withAmbientCancellation,
 } from '@chrischall/mcp-utils';
+import type { PersistedCookieSession, SyncStatePersistence } from '@chrischall/mcp-utils/session';
+import { reportCacheWriteFailure, type StoredPupSession } from './session-cache.js';
 import type { AuthenticateResponse, ResponseStatus } from './types.js';
 
 export const BASE_URL = 'https://app.pickuppatrol.net';
@@ -58,6 +60,11 @@ export interface AuthOptions {
   timeoutMs?: number;
   /** Clock for the unusable-session cool-down; defaults to `Date.now`. A test seam. */
   now?: () => number;
+  /**
+   * Where the session is kept between restarts (`createSessionCache`), or
+   * `null`/absent to keep it in memory only.
+   */
+  persistence?: SyncStatePersistence<PersistedCookieSession<StoredPupSession>> | null;
 }
 
 /**
@@ -126,6 +133,9 @@ export class PickUpPatrolAuth {
   private readonly fetchImpl: FetchLike;
   private readonly timeoutMs: number;
   private readonly now: () => number;
+  private readonly persistence: SyncStatePersistence<PersistedCookieSession<StoredPupSession>> | null;
+  /** The saved session is read once per process; after that memory is the truth. */
+  private restored = false;
 
   private session: PupSession | null = null;
   private inFlight: Promise<PupSession> | null = null;
@@ -159,6 +169,7 @@ export class PickUpPatrolAuth {
     this.fetchImpl = opts.fetchImpl ?? ((url, init) => fetch(url, init));
     this.timeoutMs = opts.timeoutMs ?? REQUEST_TIMEOUT_MS;
     this.now = opts.now ?? Date.now;
+    this.persistence = opts.persistence ?? null;
   }
 
   /**
@@ -198,10 +209,18 @@ export class PickUpPatrolAuth {
     }
     if (this.session) return this.session;
     if (this.inFlight) return this.inFlight;
+    // A session saved by an earlier run, used until the service refuses it
+    // (the 401 replay in withAuth then drops it, file included).
+    const saved = this.restore();
+    if (saved) {
+      this.session = saved;
+      return saved;
+    }
 
     this.inFlight = this.login()
       .then((session) => {
         this.session = session;
+        this.save(session);
         return session;
       })
       .finally(() => {
@@ -214,11 +233,45 @@ export class PickUpPatrolAuth {
   /** Drop the cached session so the next `ensure()` signs in again. */
   invalidate(): void {
     this.session = null;
+    this.forget();
   }
 
   /** Drop the cached session only if it is still `session`. */
   private invalidateIfCurrent(session: PupSession): void {
-    if (this.session === session) this.session = null;
+    if (this.session === session) this.invalidate();
+  }
+
+  /** The saved session, read at most once per process. */
+  private restore(): PupSession | null {
+    if (this.restored || this.persistence === null) return null;
+    this.restored = true;
+    const rec = this.persistence.load();
+    if (rec === null) return null;
+    return { bearerToken: rec.session.bearerToken, refreshToken: null, cookieHeader: rec.session.cookieHeader };
+  }
+
+  /** Save a fresh session. A failed write is reported, never fatal. */
+  private save(session: PupSession): void {
+    // A login settles the restore question: a file this run never read must
+    // not be read back later over the session just minted.
+    this.restored = true;
+    try {
+      this.persistence?.save({
+        session: { bearerToken: session.bearerToken, cookieHeader: session.cookieHeader },
+        sessionAt: this.now(),
+      });
+    } catch (err) {
+      reportCacheWriteFailure(err);
+    }
+  }
+
+  /** Delete the saved session, so a refused one is never read back. */
+  private forget(): void {
+    try {
+      this.persistence?.clear();
+    } catch (err) {
+      reportCacheWriteFailure(err);
+    }
   }
 
   /**
@@ -346,6 +399,7 @@ export class PickUpPatrolAuth {
       // A 5xx or a network blip is left transient so the next call retries.
       if (judged) {
         this.permanentError = error;
+        this.forget();
       }
       throw error;
     }
