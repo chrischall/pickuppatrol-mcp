@@ -55,6 +55,12 @@ A rejected sign-in is cached as a permanent error and never retried:
 PickUp Patrol counts attempts against the account and a lockout clears only
 through their support desk. Transient failures (5xx, network) stay retryable.
 
+The session (bearer token and cookies, never the password) is saved by
+`src/session-cache.ts`, bound to a salted digest of the username and password,
+and read once per process. Every path that drops the session in memory drops
+the file too (`invalidate`), and a judged rejection clears it, so the double-401
+latch still costs exactly one fresh sign-in, restored session or not.
+
 A CDN/WAF refusal page (Cloudflare block, CloudFront "request could not be
 satisfied", …) is an `EdgeBlockedError`, never a rejected sign-in: it is not
 cached as permanent, and a 401 refusal page on an API call keeps the session

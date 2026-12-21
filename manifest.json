@@ -34,7 +34,9 @@
       ],
       "env": {
         "PICKUPPATROL_USERNAME": "${user_config.username}",
-        "PICKUPPATROL_PASSWORD": "${user_config.password}"
+        "PICKUPPATROL_PASSWORD": "${user_config.password}",
+        "PICKUPPATROL_SESSION_CACHE": "${user_config.pickuppatrol_session_cache}",
+        "PICKUPPATROL_SESSION_FILE": "${user_config.pickuppatrol_session_file}"
       }
     }
   },
@@ -50,6 +52,18 @@
       "title": "PickUp Patrol password",
       "description": "Your PickUp Patrol password. Stored by the host, never logged by this server.",
       "sensitive": true,
+      "required": false
+    },
+    "pickuppatrol_session_cache": {
+      "type": "string",
+      "title": "Session cache (optional)",
+      "description": "Set to false to keep the sign-in in memory only and sign in again on every process start. Defaults to enabled.",
+      "required": false
+    },
+    "pickuppatrol_session_file": {
+      "type": "string",
+      "title": "Session cache file (optional)",
+      "description": "Absolute path for the saved sign-in. Defaults to $MCP_DATA_DIR/.pickuppatrol-mcp/session.json (else under $HOME).",
       "required": false
     }
   },

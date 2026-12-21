@@ -16,6 +16,7 @@ import {
   describeResponseStatus,
 } from './auth.js';
 import type { AuthOptions, FetchLike, PupSession } from './auth.js';
+import { createSessionCache } from './session-cache.js';
 import type {
   DefaultsReviewNeeded,
   ParentPlanDay,
@@ -250,4 +251,6 @@ export class PickUpPatrolClient {
  * answers the host's install-time `tools/list` probe with no credentials set,
  * and the configuration error only surfaces on the first tool call.
  */
-export const client = new PickUpPatrolClient();
+// The sign-in is saved across restarts (PICKUPPATROL_SESSION_CACHE=false
+// turns it off), bound to the configured username and password.
+export const client = new PickUpPatrolClient({ persistence: createSessionCache() });

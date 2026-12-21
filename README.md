@@ -12,8 +12,11 @@ options and cutoff times.
 `app.pickuppatrol.net` runs a [ServiceStack](https://servicestack.net/) JSON API
 behind an Ionic/Vue SPA. There is no published API, but the service is reachable
 server-side with an ordinary HTTPS request — no browser extension, no bot wall,
-no captcha. The server signs in with your own email and password and holds the
-resulting session in memory.
+no captcha. The server signs in with your own email and password and saves the
+resulting session, so a restart does not sign in again: the file is
+`PICKUPPATROL_SESSION_FILE`, else `$MCP_DATA_DIR` (or `$HOME`)`/.pickuppatrol-mcp/session.json`,
+written 0600 and bound to the credentials that made it. The password is never
+written. Set `PICKUPPATROL_SESSION_CACHE=false` to keep the session in memory only.
 
 Every request shape is captured in [`docs/PICKUPPATROL-API.md`](docs/PICKUPPATROL-API.md),
 read off the shipped client rather than guessed, and exercised against a real
