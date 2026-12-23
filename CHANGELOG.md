@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.2](https://github.com/chrischall/pickuppatrol-mcp/compare/v1.3.1...v1.3.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.1 ([#126](https://github.com/chrischall/pickuppatrol-mcp/issues/126)) ([34a25e3](https://github.com/chrischall/pickuppatrol-mcp/commit/34a25e3a7dd0dbdc3568d27739980c1b1173792c))
+* **deps:** bump the MCP SDK to 2.6.0 ([#128](https://github.com/chrischall/pickuppatrol-mcp/issues/128)) ([d4cfee8](https://github.com/chrischall/pickuppatrol-mcp/commit/d4cfee8abde3b999ddd43b9cb97c03f4f738b243))
+
 ## [1.3.1](https://github.com/chrischall/pickuppatrol-mcp/compare/v1.3.0...v1.3.1) (2026-12-21)
 
 
